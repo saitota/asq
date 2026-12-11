@@ -29,4 +29,13 @@ stdout はコマンド出力に使う。進捗と警告は stderr、ピッカー
 ## 文書
 
 - [agentsview.md](agentsview.md): 取得、前提、キャッシュ、劣化動作、進捗
-- [cli.md](cli.md): 振り分け、セッション指定、list、選択プロトコル、resume、ピッカー、色
+- [cli/](cli/): 機能ごとのファイル。項目は名前順に並べ、足すときは末尾でなく名前順の位置に入れる
+  - [color.md](cli/color.md): 色
+  - [dispatch.md](cli/dispatch.md): 振り分け
+  - [fzf-protocol.md](cli/fzf-protocol.md): 選択プロトコル
+  - [list.md](cli/list.md): list
+  - [picker.md](cli/picker.md): ピッカー
+  - [pr-links.md](cli/pr-links.md): PR 連携
+  - [resume.md](cli/resume.md): resume
+  - [sanitize.md](cli/sanitize.md): 出力の無害化
+  - [session-arg.md](cli/session-arg.md): セッション指定
