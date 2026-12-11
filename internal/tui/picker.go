@@ -101,6 +101,8 @@ func (m pickerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
+	case tea.MouseWheelMsg:
+		return m.handleWheel(msg), nil
 	case tea.PasteMsg:
 		m.setQuery(m.query + sanitizePaste(msg.Content))
 		return m, nil
@@ -142,13 +144,10 @@ func (m pickerModel) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.moveCursor(1)
 		return m, nil
 	case "pgup":
-		m.previewOffset -= m.paneHeight() / 2
-		if m.previewOffset < 0 {
-			m.previewOffset = 0
-		}
+		m.scrollPreview(-m.paneHeight() / 2)
 		return m, nil
 	case "pgdown":
-		m.previewOffset += m.paneHeight() / 2
+		m.scrollPreview(m.paneHeight() / 2)
 		return m, nil
 	case "backspace":
 		runes := []rune(m.query)
@@ -172,6 +171,54 @@ func (m pickerModel) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.setQuery(m.query + msg.Text)
 	}
 	return m, nil
+}
+
+const wheelStep = 3
+
+// handleWheel scrolls the preview when the pointer is over it and moves the
+// selection when it is over the list.
+func (m pickerModel) handleWheel(msg tea.MouseWheelMsg) pickerModel {
+	delta := wheelStep
+	if msg.Button == tea.MouseWheelUp {
+		delta = -wheelStep
+	} else if msg.Button != tea.MouseWheelDown {
+		return m
+	}
+	if msg.X > m.listWidth() {
+		m.scrollPreview(delta)
+	} else {
+		m.moveCursor(delta / wheelStep)
+	}
+	return m
+}
+
+func (m pickerModel) listWidth() int {
+	return m.width * (100 - previewWidthPercent) / 100
+}
+
+// scrollPreview moves the preview by delta rows, keeping the last page of the
+// selected item's preview reachable but not scrolling past it.
+func (m *pickerModel) scrollPreview(delta int) {
+	maxOffset := 0
+	if len(m.filtered) > 0 {
+		width := m.width - m.listWidth() - 3
+		if width > 0 {
+			maxOffset = len(wrapDisplay(m.previewText(m.filtered[m.cursor]), width)) - m.paneHeight()
+		}
+	}
+	if maxOffset < 0 {
+		maxOffset = 0
+	}
+	m.previewOffset = min(max(m.previewOffset+delta, 0), maxOffset)
+}
+
+func (m pickerModel) previewText(index int) string {
+	text, ok := m.previews[index]
+	if !ok {
+		text = m.preview(index)
+		m.previews[index] = text
+	}
+	return text
 }
 
 func (m *pickerModel) setQuery(query string) {
@@ -255,7 +302,7 @@ func (m pickerModel) View() tea.View {
 	if m.width <= 0 || m.height <= 0 {
 		return tea.NewView("")
 	}
-	listWidth := m.width * (100 - previewWidthPercent) / 100
+	listWidth := m.listWidth()
 	previewWidth := m.width - listWidth - 3
 	pane := m.paneHeight()
 
@@ -271,6 +318,7 @@ func (m pickerModel) View() tea.View {
 	}
 
 	view := tea.NewView(strings.Join(lines, "\n"))
+	view.MouseMode = tea.MouseModeCellMotion
 	view.Cursor = tea.NewCursor(lipgloss.Width(promptPrefix+m.query), 0)
 	return view
 }
@@ -298,12 +346,7 @@ func (m pickerModel) previewLines(width, pane int) []string {
 		return lines
 	}
 	selected := m.filtered[m.cursor]
-	text, ok := m.previews[selected]
-	if !ok {
-		text = m.preview(selected)
-		m.previews[selected] = text
-	}
-	wrapped := wrapDisplay(text, width)
+	wrapped := wrapDisplay(m.previewText(selected), width)
 	for row := 0; row < pane; row++ {
 		line := ""
 		if m.previewOffset+row < len(wrapped) {

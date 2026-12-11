@@ -282,3 +282,21 @@ func TestWrapDisplayCarriesStyleAcrossWrappedLines(t *testing.T) {
 		t.Fatalf("continuation line should reopen the color: %q", lines[1])
 	}
 }
+
+func TestWheelScrollsPreviewWithinBounds(t *testing.T) {
+	long := strings.Repeat("line\n", 100)
+	m := newPickerModel([]Item{{Display: "a", Haystack: "a"}}, func(int) string { return long }, "")
+	m.width, m.height = 100, 20
+	for i := 0; i < 200; i++ {
+		m = m.handleWheel(tea.MouseWheelMsg{X: 90, Button: tea.MouseWheelDown})
+	}
+	if m.previewOffset <= 0 || m.previewOffset > 100 {
+		t.Fatalf("offset %d out of range", m.previewOffset)
+	}
+	for i := 0; i < 200; i++ {
+		m = m.handleWheel(tea.MouseWheelMsg{X: 90, Button: tea.MouseWheelUp})
+	}
+	if m.previewOffset != 0 {
+		t.Fatalf("offset %d, want 0", m.previewOffset)
+	}
+}

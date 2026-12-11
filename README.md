@@ -45,7 +45,7 @@ $ asq
                                                              │ locally, can you take a look?
 ```
 
-A session matches when every space-separated term appears in its path, branch, name, or conversation text, ignoring case. `↑`/`↓` moves the selection, `PgUp`/`PgDn` scrolls the preview, `Enter` resumes the session from its directory, and `Esc` cancels.
+A session matches when every space-separated term appears in its path, branch, name, or conversation text, ignoring case. `↑`/`↓` moves the selection, `PgUp`/`PgDn` or the mouse wheel over the preview scrolls it, `Enter` resumes the session from its directory, and `Esc` cancels.
 
 | Command | Description |
 |---|---|
