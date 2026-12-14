@@ -797,37 +797,50 @@ func TestListJSONIncludesPRLinks(t *testing.T) {
 	}
 }
 
-func TestPreviewTextStripsControlSequences(t *testing.T) {
+func TestPreviewCommandStripsControlSequences(t *testing.T) {
 	evil := "evil\x1b[2Jname\x07"
-	sess := session.Session{
-		ID:        "sid",
-		Source:    source.Claude,
-		Name:      evil,
-		CWD:       "/tmp/proj",
-		GitBranch: evil,
-		Messages:  []session.Message{{Role: session.RoleUser, Content: evil}},
+	projectDir := makeDir(t, t.TempDir(), "proj")
+	installAgentsviewStub(t,
+		[]map[string]any{agentsviewtest.Session("sid", "claude", evil, projectDir, evil, map[string]any{"git_branch": evil})},
+		map[string][]map[string]any{"sid": stubMessages(evil)})
+	var stdout bytes.Buffer
+	app := App{Stdout: &stdout, Stderr: &bytes.Buffer{}, Stdin: strings.NewReader("")}
+	if err := app.Run([]string{"preview", "--cache", tempCache(t), "sid"}); err != nil {
+		t.Fatalf("preview err = %v", err)
 	}
-	got := previewText(sess)
+	got := stdout.String()
 	if strings.ContainsAny(got, "\x1b\x07") {
 		t.Fatalf("preview contains control characters: %q", got)
 	}
-	if !strings.Contains(got, "evil") {
-		t.Fatalf("preview = %q", got)
+	for _, want := range []string{"name: evilname", "branch: evilname", "\nevilname\n"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("preview missing %q: %q", want, got)
+		}
 	}
 }
 
 func TestSessionDerivedErrorsEscapeControlCharacters(t *testing.T) {
 	evil := "x\x1b[2Jy"
-	_, _, err := source.Resume(source.Claude, evil)
-	if err == nil || strings.Contains(err.Error(), "\x1b") {
-		t.Fatalf("Resume err = %v", err)
-	}
-	err = validateSessionCWD(session.Session{ID: evil, CWD: "/nonexistent/" + evil})
-	if err == nil || strings.Contains(err.Error(), "\x1b") {
-		t.Fatalf("validateSessionCWD err = %q", err)
-	}
-	err = validateSessionCWD(session.Session{ID: evil})
-	if err == nil || strings.Contains(err.Error(), "\x1b") {
-		t.Fatalf("validateSessionCWD (no cwd) err = %q", err)
+	projectDir := makeDir(t, t.TempDir(), "proj")
+	missing := filepath.Join(t.TempDir(), evil)
+	installAgentsviewStub(t,
+		[]map[string]any{
+			stubSession("claude:"+evil, "claude", "", projectDir, "bad id"),
+			stubSession("claude:badcwd", "claude", "", missing, "bad cwd"),
+		},
+		map[string][]map[string]any{
+			"claude:" + evil: stubMessages("bad id"),
+			"claude:badcwd":  stubMessages("bad cwd"),
+		})
+	app := App{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Stdin: strings.NewReader("")}
+	for _, args := range [][]string{
+		{"resume", "--cache", tempCache(t), "--dry-run", "x"},
+		{"resume", "--cache", tempCache(t), "--dry-run", "badcwd"},
+		{"cwd", "--cache", tempCache(t), "badcwd"},
+	} {
+		err := app.Run(args)
+		if err == nil || strings.Contains(err.Error(), "\x1b") {
+			t.Fatalf("%v: err = %q", args, err)
+		}
 	}
 }
