@@ -729,7 +729,7 @@ func TestPickerPreviewTextAndPreviewTextShareLayout(t *testing.T) {
 		Messages:  messages,
 	}
 	colored := ansitext.Strip(pickerPreviewText(sess))
-	plain := sanitizePreview(previewText(sess))
+	plain := previewText(sess)
 	if colored != plain {
 		t.Fatalf("colored preview stripped = %q, want %q", colored, plain)
 	}
@@ -794,5 +794,40 @@ func TestListJSONIncludesPRLinks(t *testing.T) {
 	want := `"pr_links":[{"url":"https://github.com/owner-example/repo-example/pull/123","host":"github.com","repository":"owner-example/repo-example","number":123}]`
 	if !strings.Contains(stdout.String(), want) {
 		t.Fatalf("output = %s", stdout.String())
+	}
+}
+
+func TestPreviewTextStripsControlSequences(t *testing.T) {
+	evil := "evil\x1b[2Jname\x07"
+	sess := session.Session{
+		ID:        "sid",
+		Source:    source.Claude,
+		Name:      evil,
+		CWD:       "/tmp/proj",
+		GitBranch: evil,
+		Messages:  []session.Message{{Role: session.RoleUser, Content: evil}},
+	}
+	got := previewText(sess)
+	if strings.ContainsAny(got, "\x1b\x07") {
+		t.Fatalf("preview contains control characters: %q", got)
+	}
+	if !strings.Contains(got, "evil") {
+		t.Fatalf("preview = %q", got)
+	}
+}
+
+func TestSessionDerivedErrorsEscapeControlCharacters(t *testing.T) {
+	evil := "x\x1b[2Jy"
+	_, _, err := source.Resume(source.Claude, evil)
+	if err == nil || strings.Contains(err.Error(), "\x1b") {
+		t.Fatalf("Resume err = %v", err)
+	}
+	err = validateSessionCWD(session.Session{ID: evil, CWD: "/nonexistent/" + evil})
+	if err == nil || strings.Contains(err.Error(), "\x1b") {
+		t.Fatalf("validateSessionCWD err = %q", err)
+	}
+	err = validateSessionCWD(session.Session{ID: evil})
+	if err == nil || strings.Contains(err.Error(), "\x1b") {
+		t.Fatalf("validateSessionCWD (no cwd) err = %q", err)
 	}
 }

@@ -2,6 +2,7 @@ package source
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/saitota/asq/internal/ansitext"
@@ -64,7 +65,7 @@ func TestResumeValidatesID(t *testing.T) {
 	for _, d := range All {
 		for _, id := range []string{"", "a b", "a:b", "--flag;", "a/b", "id\n"} {
 			_, _, err := Resume(d.Source, id)
-			if err == nil || err.Error() != "invalid cached session id: "+id {
+			if err == nil || err.Error() != "invalid cached session id: "+strconv.Quote(id) {
 				t.Fatalf("%s %q: got %v", d.Source, id, err)
 			}
 		}
@@ -88,7 +89,7 @@ func TestResumeUsesDescriptorValidID(t *testing.T) {
 		t.Fatalf("got %v %v", args, err)
 	}
 	_, _, err := Resume("custom", "abc")
-	if err == nil || err.Error() != "invalid cached session id: abc" {
+	if err == nil || err.Error() != `invalid cached session id: "abc"` {
 		t.Fatalf("got %v", err)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	iofs "io/fs"
 	"os"
 	"os/exec"
 	"strings"
@@ -103,14 +104,19 @@ func (a App) execResumeCommand(src session.Source, cwd, cmd string, cmdArgs []st
 
 func validateSessionCWD(sess session.Session) error {
 	if !sess.HasCWD() {
-		return fmt.Errorf("refusing to use session without a decoded cwd: %s", sess.ID)
+		return fmt.Errorf("refusing to use session without a decoded cwd: %q", sess.ID)
 	}
 	info, err := os.Stat(sess.CWD)
 	if err != nil {
+		// os.Stat's error embeds the raw path; keep only the cause.
+		var pathErr *iofs.PathError
+		if errors.As(err, &pathErr) {
+			err = pathErr.Err
+		}
 		return fmt.Errorf("cannot access session cwd %q: %w", sess.CWD, err)
 	}
 	if !info.IsDir() {
-		return fmt.Errorf("session cwd is not a directory: %s", sess.CWD)
+		return fmt.Errorf("session cwd is not a directory: %q", sess.CWD)
 	}
 	return nil
 }

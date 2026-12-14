@@ -216,7 +216,7 @@ func Resume(s session.Source, id string) (string, []string, error) {
 		valid = defaultValidID
 	}
 	if !valid(id) {
-		return "", nil, fmt.Errorf("invalid cached session id: %s", id)
+		return "", nil, fmt.Errorf("invalid cached session id: %q", id)
 	}
 	cmd, args := d.ResumeCommand(id)
 	return cmd, args, nil
