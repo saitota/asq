@@ -41,9 +41,9 @@ type previewStyle struct {
 }
 
 var plainPreviewStyle = previewStyle{
-	meta: func(text string) string { return text },
-	bar:  func(_ ansitext.RGB, text string) string { return text },
-	body: func(text string) string { return text },
+	meta: sanitizeDisplay,
+	bar:  func(_ ansitext.RGB, text string) string { return sanitizeDisplay(text) },
+	body: sanitizePreview,
 }
 
 var coloredPreviewStyle = previewStyle{
@@ -90,7 +90,7 @@ func renderPreview(sess session.Session, style previewStyle) string {
 
 func pickerPreviewText(sess session.Session) string {
 	if !colorEnabled() {
-		return sanitizePreview(previewText(sess))
+		return previewText(sess)
 	}
 	return renderPreview(sess, coloredPreviewStyle)
 }
