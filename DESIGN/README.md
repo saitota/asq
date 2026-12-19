@@ -14,9 +14,12 @@ asq は、agentsview が集めたコーディングエージェントのセッ�
 | `internal/session` | 共通モデル、正規化、絞り込み、ID 解決、cwd の一致判定 |
 | `internal/ansitext` | ANSI エスケープの除去と、ANSI を含む文字列の幅計算・切り詰め・折り返し・幅揃え。前景色・背景色を付けて reset で閉じる関数（`Paint`・`PaintOn`）もここに置く。エスケープの文法を知るのはここだけ |
 | `internal/buildinfo` | バージョン表示 |
-| `internal/agentsviewtest` | テスト用の agentsview スタブ。CLI 契約を模すのはここだけ |
+| `internal/agentsviewtest` | テスト用の agentsview スタブ。CLI 契約を模すのはここだけ。import できるのはテストだけ |
+| `internal/archtest` | 下の依存方向を import の検査で固定するテスト |
 
-内部パッケージを束ねるのは `cli` だけ。`agentsview` と `source` は `session` に、`tui` は `ansitext` に依存する。`progress` は内部パッケージに依存せず、`agentsview.Reporter` を暗黙に満たす。
+内部パッケージを束ねるのは `cli` だけで、`cli` を import するのは `cmd/asq` だけ。`agentsview` は `session` に、`source` は `session` と `ansitext`（`RGB`）に、`tui` は `ansitext` に依存する。`session`・`ansitext`・`progress`・`buildinfo` は内部パッケージに依存せず、`progress` は `agentsview.Reporter` を暗黙に満たす。
+
+この依存方向は `internal/archtest/imports_test.go` の表が唯一の定義で、`go test ./...` が検査する。新しいパッケージは表に足さないとテストが落ちる。依存方向の検査は `_test.go` を除く。`session.Source` の定数（`source.Claude` など）や名前の文字列との比較を `internal/source` の外に書くことも同じテストが禁じる。
 
 ## 処理の流れ
 
